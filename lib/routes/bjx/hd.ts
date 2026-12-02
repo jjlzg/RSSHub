@@ -7,7 +7,7 @@ import { getRouteLimit } from '@/utils/route-limit';
 import { parseDate } from '@/utils/time';
 
 export const route: Route = {
-    path: '/fd/:type',
+    path: '/hd/:type',
     categories: ['traditional-media'],
     example: '/bjx/hd/yw',
     parameters: { type: '文章分类，详见下表' },
