@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 import { resolve } from 'url';
 
 export const route: Route = {
-    path: '/bjx/fznews/:city/:limit?',
+    path: '/fznews/:city/:limit?',
     categories: ['news'],
     example: '/bjx/fznews/fz',
     name: '海峡网 / 闽南网 福建福州新闻',
