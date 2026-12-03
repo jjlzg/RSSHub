@@ -29,7 +29,7 @@ export const route: Route = {
             host = 'https://tt.m.jxnews.com.cn/JXNews';
             citytitle = '江西新闻';
         } else {
-            host = 'http://tt.m.jxnews.com.cn/jjtop';
+            host = 'https://tt.m.jxnews.com.cn/jjtop';
             citytitle = '九江新闻';
         }
 
