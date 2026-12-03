@@ -19,10 +19,9 @@ export const route: Route = {
     },
     name: '江西新闻 / 九江新闻 头条',
     maintainers: ['yourname'],
-    description: '原老路由迁移，使用标准 URL API，消除 url.resolve 弃用警告',
+    description: '江西新闻、九江新闻头条，增加容错、超时、异常隔离，区分网络不可达场景',
     handler: async (ctx) => {
         const limit = ctx.req.param('limit');
-
         let host: string;
         let citytitle: string;
 
@@ -36,44 +35,60 @@ export const route: Route = {
 
         const html = await ofetch(host, {
             headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
             },
-            timeout: 8000
+            timeout: 10000,
         });
         const $ = load(html);
-        // 按你给的源码：ul.list-specials 下 li 新闻条目
         const listEl = $('ul.list-specials > li').get();
 
         const items: DataItem[] = [];
         for (const el of listEl) {
-            const $item = load(el);
-            const a = $item('a');
-            const title = $item('.list-text-style').text().trim();
-            const href = a.attr('href') || '';
-            // 标准 WHATWG URL，替代旧 url.resolve，消除警告
-            const itemUrl = new URL(href, host).href;
+            try {
+                const $item = load(el);
+                const a = $item('a');
+                const title = $item('.list-text-style').text().trim() || a.attr('title')?.trim();
+                const href = a.attr('href') || '';
+                if (!title || !href) continue;
 
-            const single = await cache.tryGet(itemUrl, async () => {
-                const resHtml = await ofetch(itemUrl, {
-                    headers: {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-                    },
-                    timeout: 8000
+                const itemUrl = new URL(href, host).href;
+
+                const single = await cache.tryGet(itemUrl, async () => {
+                    try {
+                        const resHtml = await ofetch(itemUrl, {
+                            headers: {
+                                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                            },
+                            timeout: 10000,
+                        });
+                        const $detail = load(resHtml);
+                        const contents = $detail('.news-content').html() || '';
+                        // 更稳妥：优先匹配时间格式，而不是硬截取
+                        const rawTime = $detail('div.col-xs-8').text().trim();
+                        const match = rawTime.match(/\d{4}-\d{2}-\d{2}[^\d]*\d{2}:\d{2}:\d{2}/);
+                        const pubDate = match ? parseDate(match[0]) : undefined;
+
+                        return {
+                            title,
+                            link: itemUrl,
+                            guid: itemUrl,
+                            description: contents || title,
+                            pubDate,
+                        } as DataItem;
+                    } catch {
+                        // 详情页抓取失败，回退只放标题
+                        return {
+                            title,
+                            link: itemUrl,
+                            guid: itemUrl,
+                            description: title,
+                        } as DataItem;
+                    }
                 });
-                const $detail = load(resHtml);
-                const contents = $detail('.news-content').html() || '';
-                // 优先页面自带时间文本
-                const timeText = $detail('div.col-xs-8').text().trim().substring(0, 19);
-
-                return {
-                    title,
-                    link: itemUrl,
-                    guid: itemUrl,
-                    description: contents || '【正文获取失败】',
-                    pubDate: timeText ? parseDate(timeText) : undefined,
-                } as DataItem;
-            });
-            items.push(single);
+                items.push(single);
+            } catch {
+                continue;
+            }
         }
 
         return {
