@@ -33,68 +33,81 @@ export const route: Route = {
             citytitle = '九江新闻';
         }
 
-        const html = await ofetch(host, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            },
-            timeout: 10000,
-        });
-        const $ = load(html);
-        const listEl = $('ul.list-specials > li').get();
+        try {
+            const html = await ofetch(host, {
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'Accept-Language': 'zh-CN,zh;q=0.9',
+                    Referer: host,
+                },
+                timeout: 15000,
+            });
+            const $ = load(html);
+            const listEl = $('ul.list-specials > li').get();
 
-        const items: DataItem[] = [];
-        for (const el of listEl) {
-            try {
-                const $item = load(el);
-                const a = $item('a');
-                const title = $item('.list-text-style').text().trim() || a.attr('title')?.trim();
-                const href = a.attr('href') || '';
-                if (!title || !href) continue;
+            const items: DataItem[] = [];
+            for (const el of listEl) {
+                try {
+                    const $item = load(el);
+                    const a = $item('a');
+                    const title = $item('.list-text-style').text().trim() || a.attr('title')?.trim();
+                    const href = a.attr('href') || '';
+                    if (!title || !href) continue;
 
-                const itemUrl = new URL(href, host).href;
+                    const itemUrl = new URL(href, host).href;
 
-                const single = await cache.tryGet(itemUrl, async () => {
-                    try {
-                        const resHtml = await ofetch(itemUrl, {
-                            headers: {
-                                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                            },
-                            timeout: 10000,
-                        });
-                        const $detail = load(resHtml);
-                        const contents = $detail('.news-content').html() || '';
-                        // 更稳妥：优先匹配时间格式，而不是硬截取
-                        const rawTime = $detail('div.col-xs-8').text().trim();
-                        const match = rawTime.match(/\d{4}-\d{2}-\d{2}[^\d]*\d{2}:\d{2}:\d{2}/);
-                        const pubDate = match ? parseDate(match[0]) : undefined;
+                    const single = await cache.tryGet(itemUrl, async () => {
+                        try {
+                            const resHtml = await ofetch(itemUrl, {
+                                headers: {
+                                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                                    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                                    'Accept-Language': 'zh-CN,zh;q=0.9',
+                                    Referer: itemUrl,
+                                },
+                                timeout: 15000,
+                            });
+                            const $detail = load(resHtml);
+                            const contents = $detail('.news-content').html() || '';
+                            const rawTime = $detail('div.col-xs-8').text().trim();
+                            const match = rawTime.match(/\d{4}-\d{2}-\d{2}[^\d]*\d{2}:\d{2}:\d{2}/);
+                            const pubDate = match ? parseDate(match[0]) : undefined;
 
-                        return {
-                            title,
-                            link: itemUrl,
-                            guid: itemUrl,
-                            description: contents || title,
-                            pubDate,
-                        } as DataItem;
-                    } catch {
-                        // 详情页抓取失败，回退只放标题
-                        return {
-                            title,
-                            link: itemUrl,
-                            guid: itemUrl,
-                            description: title,
-                        } as DataItem;
-                    }
-                });
-                items.push(single);
-            } catch {
-                continue;
+                            return {
+                                title,
+                                link: itemUrl,
+                                guid: itemUrl,
+                                description: contents || title,
+                                pubDate,
+                            } as DataItem;
+                        } catch {
+                            return {
+                                title,
+                                link: itemUrl,
+                                guid: itemUrl,
+                                description: title,
+                            } as DataItem;
+                        }
+                    });
+                    items.push(single);
+                } catch {
+                    continue;
+                }
             }
-        }
 
-        return {
-            title: citytitle,
-            link: host,
-            item: items,
-        };
+            return {
+                title: citytitle,
+                link: host,
+                item: items,
+            };
+        } catch {
+            // 首页本身超时/连不通，直接返回空，不再抛 500
+            return {
+                title: citytitle,
+                link: host,
+                item: [],
+            };
+        }
     },
 };
