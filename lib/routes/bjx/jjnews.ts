@@ -139,7 +139,7 @@ export const route: Route = {
         );
 
         return {
-            title: '九江新闻网 - 多栏目聚合',
+            title: '九江新闻网聚合',
             link: host,
             item: items,
         };
