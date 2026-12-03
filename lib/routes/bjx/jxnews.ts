@@ -8,12 +8,7 @@ export const route: Route = {
     path: '/jxnews/top/:limit?',
     categories: ['traditional-media'],
     example: '/bjx/jxnews/top',
-    parameters: {
-        limit: {
-            description: '传 25 切换为江西新闻，其他为九江新闻',
-            type: 'string',
-        },
-    },
+    parameters: {},
     features: {
         requireConfig: false,
         requirePuppeteer: false,
